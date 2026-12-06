@@ -1,4 +1,4 @@
-# eventpass_g5
+# eventpass
 
 A new Flutter project.
 
