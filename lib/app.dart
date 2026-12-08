@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
-import 'admin_home_screen.dart';
-import 'admin_repository.dart';
-import 'attendance_list_screen.dart';
-import 'auth.dart';
-import 'auth_service.dart';
-import 'check_in_screen.dart';
-import 'check_in_service.dart';
-import 'create_event_screen.dart';
-import 'event_list_screen.dart';
-import 'history_screen.dart';
-import 'location.dart';
-import 'qr_display_screen.dart';
-import 'qr_publisher.dart';
-import 'qr_scanner.dart';
-import 'repositories.dart';
-import 'role_gate.dart';
-import 'sign_in_screen.dart';
-import 'student_home_screen.dart';
+import 'package:eventpass/core/theme.dart';
+import 'package:eventpass/attendance/attendance_repository.dart';
+import 'package:eventpass/attendance/check_in_service.dart';
+import 'package:eventpass/attendance/screens/attendance_list_screen.dart';
+import 'package:eventpass/attendance/screens/check_in_screen.dart';
+import 'package:eventpass/attendance/screens/history_screen.dart';
+import 'package:eventpass/auth/admin_repository.dart';
+import 'package:eventpass/auth/auth.dart';
+import 'package:eventpass/auth/auth_service.dart';
+import 'package:eventpass/auth/role_gate.dart';
+import 'package:eventpass/auth/screens/sign_in_screen.dart';
+import 'package:eventpass/codes/screens/code_slips_screen.dart';
+import 'package:eventpass/codes/single_use_code_repository.dart';
+import 'package:eventpass/core/location.dart';
+import 'package:eventpass/events/event_repository.dart';
+import 'package:eventpass/events/screens/admin_event_details_screen.dart';
+import 'package:eventpass/events/screens/create_event_screen.dart';
+import 'package:eventpass/events/screens/event_details_screen.dart';
+import 'package:eventpass/events/screens/event_list_screen.dart';
+import 'package:eventpass/home/screens/admin_home_screen.dart';
+import 'package:eventpass/home/screens/student_home_screen.dart';
+import 'package:eventpass/qr/qr_publisher.dart';
+import 'package:eventpass/qr/qr_scanner.dart';
+import 'package:eventpass/qr/screens/qr_display_screen.dart';
 
 class EventPassApp extends StatefulWidget {
   const EventPassApp({
@@ -24,7 +30,9 @@ class EventPassApp extends StatefulWidget {
     required this.auth,
     required this.admins,
     required this.events,
+    this.eventCanceller,
     required this.attendance,
+    this.codes,
     required this.checkIn,
     required this.location,
     required this.qrPublisherFor,
@@ -36,7 +44,9 @@ class EventPassApp extends StatefulWidget {
   final AuthService auth;
   final AdminRepository admins;
   final EventRepository events;
+  final EventCancelRepository? eventCanceller;
   final AttendanceRepository attendance;
+  final SingleUseCodeRepository? codes;
   final CheckInService checkIn;
   final LocationProvider location;
 
@@ -53,6 +63,14 @@ class EventPassApp extends StatefulWidget {
 class _EventPassAppState extends State<EventPassApp> {
   AppUser? _user;
   bool _restoring = true;
+  ThemeMode _themeMode = ThemeMode.light;
+
+  void _toggleTheme() {
+    setState(() {
+      _themeMode =
+          _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    });
+  }
 
   @override
   void initState() {
@@ -92,6 +110,7 @@ class _EventPassAppState extends State<EventPassApp> {
       home = SignInScreen(
         auth: widget.auth,
         onSignedIn: (u) => setState(() => _user = u),
+        onToggleTheme: _toggleTheme,
       );
     } else {
       home = RoleGate(
@@ -100,6 +119,69 @@ class _EventPassAppState extends State<EventPassApp> {
         adminBuilder: (_) => AdminHomeScreen(
           user: user,
           onSignOut: _signOut,
+          events: widget.events,
+          auth: widget.auth,
+          onToggleTheme: _toggleTheme,
+          now: widget.now,
+          onSelectEvent: (context, event) async {
+            final navigator = Navigator.of(context);
+            await navigator.push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => AdminEventDetailsScreen(
+                  event: event,
+                  now: widget.now,
+                  onShowQr: () {
+                    final publisher = widget.qrPublisherFor(event.id);
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => QrDisplayScreen(
+                          publisher: publisher,
+                          now: widget.now,
+                        ),
+                      ),
+                    );
+                  },
+                  onViewAttendance: () => navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AttendanceListScreen(
+                        event: event,
+                        attendance: widget.attendance,
+                      ),
+                    ),
+                  ),
+                  onManageSlips: widget.codes == null
+                      ? null
+                      : () => navigator.push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CodeSlipsScreen(
+                                event: event,
+                                codes: widget.codes!,
+                                now: widget.now,
+                              ),
+                            ),
+                          ),
+                  onEditEvent: () async {
+                    final saved = await navigator.push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => CreateEventScreen(
+                          events: widget.events,
+                          now: widget.now,
+                          pickDateTime: widget.pickDateTime,
+                          location: widget.location,
+                          editing: event,
+                          canceller: widget.eventCanceller ??
+                              (widget.events is EventCancelRepository
+                                  ? widget.events as EventCancelRepository
+                                  : null),
+                        ),
+                      ),
+                    );
+                    if (saved == true && context.mounted) navigator.pop();
+                  },
+                ),
+              ),
+            );
+          },
           createEventBuilder: (_) => CreateEventScreen(
             events: widget.events,
             now: widget.now,
@@ -120,6 +202,10 @@ class _EventPassAppState extends State<EventPassApp> {
                     pickDateTime: widget.pickDateTime,
                     location: widget.location,
                     editing: event,
+                    canceller: widget.eventCanceller ??
+                        (widget.events is EventCancelRepository
+                            ? widget.events as EventCancelRepository
+                            : null),
                   ),
                 ),
               );
@@ -132,6 +218,7 @@ class _EventPassAppState extends State<EventPassApp> {
             events: widget.events,
             now: widget.now,
             openOnly: false,
+            attendance: widget.attendance,
             onSelect: (context, event) => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => AttendanceListScreen(
@@ -163,6 +250,42 @@ class _EventPassAppState extends State<EventPassApp> {
         studentBuilder: (_) => StudentHomeScreen(
           user: user,
           onSignOut: _signOut,
+          events: widget.events,
+          attendance: widget.attendance,
+          auth: widget.auth,
+          onToggleTheme: _toggleTheme,
+          now: widget.now,
+          onSelectEvent: (context, event) async {
+            final navigator = Navigator.of(context);
+            final attended = await widget.attendance.hasCheckedIn(
+              eventId: event.id,
+              studentId: user.uid,
+            );
+            if (!context.mounted) return;
+            await navigator.push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => EventDetailsScreen(
+                  event: event,
+                  now: widget.now,
+                  alreadyAttended: attended,
+                  location: widget.location,
+                  onCheckIn: () => navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CheckInScreen(
+                        eventId: event.id,
+                        studentId: user.uid,
+                        studentEmail: user.email,
+                        service: widget.checkIn,
+                        location: widget.location,
+                        scannerBuilder: widget.scannerBuilder,
+                        now: widget.now,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
           historyBuilder: (_) => HistoryScreen(
             studentId: user.uid,
             attendance: widget.attendance,
@@ -188,6 +311,13 @@ class _EventPassAppState extends State<EventPassApp> {
         ),
       );
     }
-    return MaterialApp(title: 'EventPass', home: home);
+    return MaterialApp(
+      title: 'EventPass',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: _themeMode,
+      home: home,
+    );
   }
 }

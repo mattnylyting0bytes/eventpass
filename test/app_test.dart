@@ -4,20 +4,20 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:eventpass/app.dart';
-import 'package:eventpass/attendance.dart';
-import 'package:eventpass/auth.dart';
-import 'package:eventpass/auth_service.dart';
-import 'package:eventpass/check_in_service.dart';
-import 'package:eventpass/event.dart';
-import 'package:eventpass/geofence.dart';
-import 'package:eventpass/location.dart';
-import 'package:eventpass/qr.dart';
-import 'package:eventpass/qr_publisher.dart';
-import 'fake_admin_repository.dart';
-import 'fake_auth.dart';
-import 'fake_location.dart';
-import 'fake_qr_repository.dart';
-import 'fakes.dart';
+import 'package:eventpass/attendance/attendance.dart';
+import 'package:eventpass/auth/auth.dart';
+import 'package:eventpass/auth/auth_service.dart';
+import 'package:eventpass/attendance/check_in_service.dart';
+import 'package:eventpass/events/event.dart';
+import 'package:eventpass/core/geofence.dart';
+import 'package:eventpass/core/location.dart';
+import 'package:eventpass/qr/qr.dart';
+import 'package:eventpass/qr/qr_publisher.dart';
+import 'support/fake_admin_repository.dart';
+import 'support/fake_auth.dart';
+import 'support/fake_location.dart';
+import 'support/fake_qr_repository.dart';
+import 'support/fakes.dart';
 
 final DateTime _start = DateTime.utc(2026, 11, 20, 8);
 final DateTime _end = DateTime.utc(2026, 11, 20, 17);
@@ -306,6 +306,9 @@ void main() {
   });
 
   testWidgets('Create event button opens the form', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await _pumpApp(
       tester,
       FakeAuthRepository(),
