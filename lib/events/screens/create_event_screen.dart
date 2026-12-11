@@ -393,7 +393,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
       setState(() {
         _saving = false;
         _error = e.code == 'permission-denied'
-            ? 'Permission denied. Publish firestore.rules in Firebase Console and try again.'
+            ? 'You do not have permission to save this event.'
             : 'Could not save the event. Please try again.';
       });
       return;

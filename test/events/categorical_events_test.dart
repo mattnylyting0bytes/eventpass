@@ -194,4 +194,40 @@ void main() {
     final afterRestore = await repo.listEvents();
     expect(afterRestore.every((e) => !e.cancelled), isTrue);
   });
+
+  testWidgets('student mode (excludeCancelled) hides Cancel all in CategorySessionsScreen',
+      (tester) async {
+    final now = DateTime.utc(2026, 12, 10, 9);
+    final repo = FakeEventRepository({
+      'e1': Event(
+        id: 'e1',
+        name: 'Intrams - Day 1 Morning',
+        center: const LatLng(8.4857, 124.6565),
+        radiusMeters: 100,
+        startsAt: now.subtract(const Duration(hours: 1)),
+        endsAt: now.add(const Duration(hours: 2)),
+        category: 'Intrams',
+        dayLabel: 'Day 1',
+        sessionLabel: 'Morning',
+      ),
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: EventListScreen(
+        events: repo,
+        now: () => now,
+        openOnly: false,
+        excludeCancelled: true,
+        onSelect: (_, _) {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('categoryHeader_Intrams')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Intrams - Day 1 Morning'), findsOneWidget);
+    expect(find.byKey(const Key('cancelCategory_Intrams')), findsNothing);
+    expect(find.text('Cancel all'), findsNothing);
+  });
 }

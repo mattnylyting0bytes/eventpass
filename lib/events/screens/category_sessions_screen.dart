@@ -45,6 +45,7 @@ class _CategorySessionsScreenState extends State<CategorySessionsScreen> {
   bool _bulkBusy = false;
 
   EventCancelRepository? get _canceller {
+    if (widget.openOnly || widget.excludeCancelled) return null;
     if (widget.canceller != null) return widget.canceller;
     final repo = widget.eventsRepo;
     return repo is EventCancelRepository ? repo as EventCancelRepository : null;
@@ -169,6 +170,7 @@ class _CategorySessionsScreenState extends State<CategorySessionsScreen> {
     final keySuffix = widget.category ?? 'other';
     final showAdminBar =
         !widget.openOnly &&
+        !widget.excludeCancelled &&
         (_canceller != null ||
             (widget.attendance != null && widget.category != null));
 

@@ -197,7 +197,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
         success: false,
         title: 'Check-in failed',
         message: e.code == 'permission-denied'
-            ? 'Permission denied. Publish the updated firestore.rules and try again.'
+            ? 'You do not have permission to check in right now.'
             : 'Something went wrong. Please try again.',
         icon: Icons.error_outline_rounded,
         color: AppColors.error,

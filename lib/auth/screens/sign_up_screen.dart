@@ -189,7 +189,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               style: TextStyle(color: theme.colorScheme.error),
                             ),
                           ],
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 16),
+                          Container(
+                            key: const Key('privacyNotice'),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Text(
+                              'Security & privacy: Keep your password private and use only your own account. Your email and location during check-in are used solely to verify event attendance.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
                           FilledButton(
                             key: const Key('signUpButton'),
                             onPressed: _loading ? null : _submit,

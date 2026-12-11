@@ -6,6 +6,7 @@ import 'package:eventpass/auth/screens/sign_up_screen.dart';
 import 'package:eventpass/core/theme.dart';
 import 'package:eventpass/core/widgets/ambient_background.dart';
 import 'package:eventpass/core/widgets/glass_card.dart';
+import 'package:eventpass/core/widgets/terms_dialog.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
@@ -127,30 +128,32 @@ class _SignInScreenState extends State<SignInScreen> {
                   children: [
                     Center(
                       child: Container(
-                        width: 64,
-                        height: 64,
+                        width: 76,
+                        height: 76,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppColors.primary,
-                              AppColors.secondary,
-                            ],
-                          ),
+                          borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.4),
+                              color: AppColors.primary.withValues(alpha: 0.28),
                               blurRadius: 24,
                               spreadRadius: 2,
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.qr_code_scanner_rounded,
-                          size: 30,
-                          color: Colors.white,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Image.asset(
+                            'images/eventpass_logo.png',
+                            key: const Key('appLogoImage'),
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.qr_code_scanner_rounded,
+                              size: 36,
+                              color: AppColors.primary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -248,6 +251,12 @@ class _SignInScreenState extends State<SignInScreen> {
                       key: const Key('signUpLink'),
                       onPressed: _loading ? null : _openSignUp,
                       child: const Text('Create account'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const Key('signInTermsButton'),
+                      onPressed: () => showTermsAndConditionsDialog(context),
+                      child: const Text('Terms & Conditions'),
                     ),
                   ],
                 ),

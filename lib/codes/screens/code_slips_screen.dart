@@ -137,7 +137,7 @@ class _CodeSlipsScreenState extends State<CodeSlipsScreen> {
                     err is FirebaseException && err.code == 'permission-denied';
                 return ErrorView(
                   message: isPermissionDenied
-                      ? 'Permission denied. Publish firestore.rules in Firebase Console and try again.'
+                      ? 'You do not have permission to view code slips.'
                       : 'Could not load code slips.',
                   onRetry: _reload,
                 );

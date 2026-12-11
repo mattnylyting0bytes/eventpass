@@ -46,6 +46,14 @@ class EventListScreen extends StatefulWidget {
 class _EventListScreenState extends State<EventListScreen> {
   late Future<List<Event>> _future = _load();
   Stream<List<Event>>? _stream;
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -92,11 +100,13 @@ class _EventListScreenState extends State<EventListScreen> {
     _refresh().ignore();
   }
 
-  EventCancelRepository? get _canceller =>
-      widget.canceller ??
-      (widget.events is EventCancelRepository
-          ? widget.events as EventCancelRepository
-          : null);
+  EventCancelRepository? get _canceller {
+    if (widget.openOnly || widget.excludeCancelled) return null;
+    return widget.canceller ??
+        (widget.events is EventCancelRepository
+            ? widget.events as EventCancelRepository
+            : null);
+  }
 
   bool _bulkBusy = false;
 
@@ -183,8 +193,8 @@ class _EventListScreenState extends State<EventListScreen> {
         onRetry: _retry,
       );
     }
-    final events = snapshot.data ?? const <Event>[];
-    if (events.isEmpty) {
+    final allEvents = snapshot.data ?? const <Event>[];
+    if (allEvents.isEmpty) {
       return EmptyView(
         icon: Icons.event_busy_rounded,
         message: widget.openOnly
@@ -192,13 +202,31 @@ class _EventListScreenState extends State<EventListScreen> {
             : 'No events yet.',
       );
     }
+    final q = _query.trim().toLowerCase();
+    final events = q.isEmpty
+        ? allEvents
+        : allEvents
+            .where(
+              (e) =>
+                  e.name.toLowerCase().contains(q) ||
+                  (e.category?.toLowerCase().contains(q) ?? false) ||
+                  (e.dayLabel?.toLowerCase().contains(q) ?? false) ||
+                  (e.sessionLabel?.toLowerCase().contains(q) ?? false),
+            )
+            .toList();
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppColors.textMuted : AppColors.slateMuted;
 
-    final hasCategories = events.any((e) => e.category != null);
-    if (hasCategories) {
+    final Widget listBody;
+    if (events.isEmpty) {
+      listBody = const EmptyView(
+        icon: Icons.search_off_rounded,
+        message: 'No matching events.',
+      );
+    } else if (events.any((e) => e.category != null)) {
       final groups = groupEventsByCategory(events);
-      return RefreshIndicator(
+      listBody = RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -290,25 +318,43 @@ class _EventListScreenState extends State<EventListScreen> {
           ],
         ),
       );
+    } else {
+      listBody = RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: events.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final event = events[index];
+            return EventSessionTile(
+              event: event,
+              now: widget.now,
+              attended: widget.attendedEventIds.contains(event.id),
+              showMissedStatus: widget.showMissedStatus,
+              onTap: () => widget.onSelect(context, event),
+            );
+          },
+        ),
+      );
     }
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: events.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          final event = events[index];
-          return EventSessionTile(
-            event: event,
-            now: widget.now,
-            attended: widget.attendedEventIds.contains(event.id),
-            showMissedStatus: widget.showMissedStatus,
-            onTap: () => widget.onSelect(context, event),
-          );
-        },
-      ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            key: const Key('eventSearch'),
+            controller: _search,
+            decoration: const InputDecoration(
+              hintText: 'Search events',
+              prefixIcon: Icon(Icons.search_rounded),
+            ),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(child: listBody),
+      ],
     );
   }
 

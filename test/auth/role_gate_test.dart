@@ -44,4 +44,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ADMIN VIEW'), findsOneWidget);
   });
+
+  testWidgets('blocks admin when allowAdmin is false and allows sign out',
+      (tester) async {
+    var blockedCalled = false;
+    var signedOut = false;
+    await tester.pumpWidget(MaterialApp(
+      home: RoleGate(
+        user: const AppUser(uid: 'u1', email: 'admin@school.edu'),
+        admins: FakeAdminRepository(adminUids: {'u1'}),
+        allowAdmin: false,
+        onAdminBlocked: () => blockedCalled = true,
+        onSignOut: () async => signedOut = true,
+        adminBuilder: (_) => const Text('ADMIN VIEW'),
+        studentBuilder: (_) => const Text('STUDENT VIEW'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin access restricted'), findsOneWidget);
+    expect(find.text('ADMIN VIEW'), findsNothing);
+    expect(find.text('STUDENT VIEW'), findsNothing);
+    expect(blockedCalled, isTrue);
+
+    await tester.tap(find.byKey(const Key('restrictedDeviceSignOutButton')));
+    await tester.pumpAndSettle();
+    expect(signedOut, isTrue);
+  });
+
+  testWidgets('still allows students when allowAdmin is false', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: RoleGate(
+        user: const AppUser(uid: 's1', email: 'student@school.edu'),
+        admins: FakeAdminRepository(adminUids: {'u1'}),
+        allowAdmin: false,
+        adminBuilder: (_) => const Text('ADMIN VIEW'),
+        studentBuilder: (_) => const Text('STUDENT VIEW'),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('STUDENT VIEW'), findsOneWidget);
+    expect(find.text('ADMIN VIEW'), findsNothing);
+  });
 }

@@ -46,8 +46,45 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow list, write: if false;
+      allow get: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+      allow list, write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        || (request.auth != null
+            && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['email', 'role', 'disabled', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['email', 'role', 'disabled', 'updatedAt'])
+            && request.resource.data.email is string
+            && request.resource.data.role == 'student'
+            && request.resource.data.disabled == false
+            && request.resource.data.updatedAt is timestamp);
+      allow update: if isAdmin()
+        || (request.auth != null
+            && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'updatedAt'])
+            && request.resource.data.email is string
+            && request.resource.data.updatedAt is timestamp);
+      allow delete: if false;
+    }
+
+    match /profilePhotos/{uid} {
+      allow get: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+      allow list: if false;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['photoBase64', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['photoBase64', 'updatedAt'])
+        && request.resource.data.photoBase64 is string
+        && request.resource.data.photoBase64.size() > 0
+        && request.resource.data.photoBase64.size() <= 250000
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     match /events/{eventId} {
@@ -104,6 +141,44 @@ service cloud.firestore {
         && (!('previous' in request.resource.data)
             || (request.resource.data.previous is string
                 && request.resource.data.previous.size() == 22));
+    }
+
+    match /auditLogs/{docId} {
+      allow get, list: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['action', 'category', 'actorUid', 'actorEmail', 'details', 'suspicious', 'createdAt'])
+        && request.resource.data.keys().hasAll(['action', 'category', 'actorUid', 'actorEmail', 'details', 'suspicious', 'createdAt'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.action.size() > 0
+        && request.resource.data.action.size() <= 80
+        && request.resource.data.category in ['auth', 'events', 'checkIn', 'security']
+        && request.resource.data.actorEmail is string
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 300
+        && request.resource.data.suspicious is bool
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
+    }
+
+    match /securityIncidents/{docId} {
+      allow get, list: if isAdmin()
+        || (request.auth != null && resource.data.reporterUid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reporterEmail', 'category', 'description', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll(['reporterUid', 'reporterEmail', 'category', 'description', 'status', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reporterEmail is string
+        && request.resource.data.category in ['unauthorized_access', 'suspicious_activity', 'fake_gps', 'other']
+        && request.resource.data.description is string
+        && request.resource.data.description.trim().size() > 0
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is timestamp;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['open', 'reviewed', 'resolved'];
+      allow delete: if false;
     }
   }
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' as fmap;
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
+import 'package:latlong2/latlong.dart' as ll;
 import 'package:eventpass/core/geofence.dart';
 import 'package:eventpass/core/theme.dart';
 
@@ -28,6 +30,7 @@ class GeofenceMapView extends StatefulWidget {
 
 class _GeofenceMapViewState extends State<GeofenceMapView> {
   gmaps.GoogleMapController? _controller;
+  final fmap.MapController _webController = fmap.MapController();
   bool _hasLocationPermission = false;
 
   @override
@@ -64,19 +67,78 @@ class _GeofenceMapViewState extends State<GeofenceMapView> {
     if (oldWidget.center != widget.center ||
         oldWidget.radiusMeters != widget.radiusMeters) {
       final safeRadius = widget.radiusMeters > 0 ? widget.radiusMeters : 100.0;
-      _controller?.animateCamera(
-        gmaps.CameraUpdate.newLatLngZoom(
-          gmaps.LatLng(widget.center.latitude, widget.center.longitude),
+      if (kIsWeb) {
+        _webController.move(
+          ll.LatLng(widget.center.latitude, widget.center.longitude),
           _zoomForRadius(safeRadius),
-        ),
-      );
+        );
+      } else {
+        _controller?.animateCamera(
+          gmaps.CameraUpdate.newLatLngZoom(
+            gmaps.LatLng(widget.center.latitude, widget.center.longitude),
+            _zoomForRadius(safeRadius),
+          ),
+        );
+      }
     }
   }
 
   @override
   void dispose() {
     _controller?.dispose();
+    _webController.dispose();
     super.dispose();
+  }
+
+  Widget _buildWebMap(double safeRadius) {
+    final center = ll.LatLng(
+      widget.center.latitude,
+      widget.center.longitude,
+    );
+    return fmap.FlutterMap(
+      mapController: _webController,
+      options: fmap.MapOptions(
+        initialCenter: center,
+        initialZoom: _zoomForRadius(safeRadius),
+        onTap: widget.onTap == null
+            ? null
+            : (_, tapped) => widget.onTap!(
+                  LatLng(tapped.latitude, tapped.longitude),
+                ),
+      ),
+      children: [
+        fmap.TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.example.eventpass_g5',
+        ),
+        fmap.CircleLayer(
+          circles: [
+            fmap.CircleMarker(
+              point: center,
+              radius: safeRadius,
+              useRadiusInMeter: true,
+              color: AppColors.primary.withValues(alpha: 0.22),
+              borderColor: AppColors.primary,
+              borderStrokeWidth: 2,
+            ),
+          ],
+        ),
+        fmap.MarkerLayer(
+          markers: [
+            fmap.Marker(
+              point: center,
+              width: 36,
+              height: 36,
+              child: const Icon(
+                Icons.location_pin,
+                color: AppColors.error,
+                size: 36,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
@@ -93,7 +155,10 @@ class _GeofenceMapViewState extends State<GeofenceMapView> {
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
-            gmaps.GoogleMap(
+            if (kIsWeb)
+              _buildWebMap(safeRadius)
+            else
+              gmaps.GoogleMap(
               initialCameraPosition: gmaps.CameraPosition(
                 target: point,
                 zoom: _zoomForRadius(safeRadius),

@@ -6,8 +6,12 @@ import 'package:eventpass/attendance/history.dart';
 import 'package:eventpass/attendance/screens/history_screen.dart';
 import 'package:eventpass/auth/auth.dart';
 import 'package:eventpass/auth/auth_service.dart';
+import 'package:eventpass/auth/profile_photo.dart';
 import 'package:eventpass/auth/screens/profile_screen.dart';
 import 'package:eventpass/core/date_format.dart';
+import 'package:eventpass/core/notifications.dart';
+import 'package:eventpass/core/screens/notifications_screen.dart';
+import 'package:eventpass/core/security_incident.dart';
 import 'package:eventpass/core/theme.dart';
 import 'package:eventpass/core/widgets/ambient_background.dart';
 import 'package:eventpass/core/widgets/glass_card.dart';
@@ -29,6 +33,8 @@ class StudentHomeScreen extends StatefulWidget {
     this.events,
     this.attendance,
     this.auth,
+    this.incidents,
+    this.profilePhotos,
     this.onToggleTheme,
     this.now = DateTime.now,
     this.onSelectEvent,
@@ -41,6 +47,8 @@ class StudentHomeScreen extends StatefulWidget {
   final EventRepository? events;
   final AttendanceRepository? attendance;
   final AuthService? auth;
+  final IncidentRepository? incidents;
+  final ProfilePhotoRepository? profilePhotos;
   final VoidCallback? onToggleTheme;
   final DateTime Function() now;
   final FutureOr<void> Function(BuildContext context, Event event)?
@@ -55,6 +63,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   _EventFilter _filter = _EventFilter.open;
   List<Event> _allEvents = const [];
   List<HistoryEntry> _history = const [];
+  final Set<String> _seenNotificationIds = <String>{};
   bool _loadingData = false;
   StreamSubscription<List<Event>>? _eventsSub;
 
@@ -192,6 +201,41 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                       ],
                     ),
                   ),
+                  if (widget.events != null)
+                    Builder(
+                      builder: (context) {
+                        final notifications = buildStudentNotifications(
+                          _allEvents,
+                          _attendedEventIds,
+                          widget.now(),
+                        );
+                        final unreadCount = notifications
+                            .where((n) => !_seenNotificationIds.contains(n.id))
+                            .length;
+                        return IconButton(
+                          key: const Key('notificationsButton'),
+                          tooltip: 'Notifications',
+                          onPressed: () {
+                            setState(() {
+                              _seenNotificationIds.addAll(
+                                notifications.map((n) => n.id),
+                              );
+                            });
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    NotificationsScreen(items: notifications),
+                              ),
+                            );
+                          },
+                          icon: Badge.count(
+                            count: unreadCount,
+                            isLabelVisible: unreadCount > 0,
+                            child: const Icon(Icons.notifications_outlined),
+                          ),
+                        );
+                      },
+                    ),
                   if (widget.onToggleTheme != null)
                     IconButton(
                       key: const Key('themeToggleButton'),
@@ -558,6 +602,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           user: widget.user,
           roleLabel: 'Student',
           auth: widget.auth,
+          incidents: widget.incidents,
+          profilePhotos: widget.profilePhotos,
           onToggleTheme: widget.onToggleTheme,
           onSignOut: widget.onSignOut,
           showAppBar: false,

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:eventpass/auth/auth.dart';
 import 'package:eventpass/auth/auth_service.dart';
+import 'package:eventpass/auth/profile_photo.dart';
 import 'package:eventpass/auth/screens/profile_screen.dart';
+import 'package:eventpass/core/notifications.dart';
+import 'package:eventpass/core/screens/notifications_screen.dart';
 import 'package:eventpass/core/theme.dart';
 import 'package:eventpass/core/widgets/ambient_background.dart';
 import 'package:eventpass/core/widgets/glass_card.dart';
@@ -22,8 +25,13 @@ class AdminHomeScreen extends StatefulWidget {
     required this.attendanceBuilder,
     this.events,
     this.auth,
+    this.profilePhotos,
     this.onToggleTheme,
     this.onSelectEvent,
+    this.auditLogBuilder,
+    this.incidentsBuilder,
+    this.backupBuilder,
+    this.accessManagementBuilder,
     this.now = DateTime.now,
   });
 
@@ -35,8 +43,13 @@ class AdminHomeScreen extends StatefulWidget {
   final WidgetBuilder attendanceBuilder;
   final EventRepository? events;
   final AuthService? auth;
+  final ProfilePhotoRepository? profilePhotos;
   final VoidCallback? onToggleTheme;
   final Future<void> Function(BuildContext context, Event event)? onSelectEvent;
+  final WidgetBuilder? auditLogBuilder;
+  final WidgetBuilder? incidentsBuilder;
+  final WidgetBuilder? backupBuilder;
+  final WidgetBuilder? accessManagementBuilder;
   final DateTime Function() now;
 
   @override
@@ -46,6 +59,7 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _tab = 0;
   List<Event> _allEvents = const [];
+  final Set<String> _seenNotificationIds = <String>{};
 
   @override
   void initState() {
@@ -122,6 +136,41 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ],
                       ),
                     ),
+                    if (widget.events != null) ...[
+                      Builder(
+                        builder: (context) {
+                          final notifications = buildAdminNotifications(
+                            _allEvents,
+                            current,
+                          );
+                          final hasUnread = notifications.any(
+                            (n) => !_seenNotificationIds.contains(n.id),
+                          );
+                          return IconButton(
+                            key: const Key('notificationsButton'),
+                            tooltip: 'Notifications',
+                            onPressed: () {
+                              setState(() {
+                                _seenNotificationIds.addAll(
+                                  notifications.map((n) => n.id),
+                                );
+                              });
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      NotificationsScreen(items: notifications),
+                                ),
+                              );
+                            },
+                            icon: Badge(
+                              isLabelVisible: hasUnread,
+                              child: const Icon(Icons.notifications_outlined),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     if (widget.onToggleTheme != null) ...[
                       IconButton(
                         key: const Key('themeToggleButton'),
@@ -296,6 +345,84 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ),
                   ],
                 ),
+                if (widget.auditLogBuilder != null ||
+                    widget.incidentsBuilder != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (widget.auditLogBuilder != null)
+                        Expanded(
+                          child: _ActionTile(
+                            buttonKey: const Key('auditLogsButton'),
+                            icon: Icons.manage_search_rounded,
+                            title: 'Audit logs',
+                            subtitle: 'Activity & security',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: widget.auditLogBuilder!,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.auditLogBuilder != null &&
+                          widget.incidentsBuilder != null)
+                        const SizedBox(width: 12),
+                      if (widget.incidentsBuilder != null)
+                        Expanded(
+                          child: _ActionTile(
+                            buttonKey: const Key('incidentsButton'),
+                            icon: Icons.report_problem_outlined,
+                            title: 'Incidents',
+                            subtitle: 'Security reports',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: widget.incidentsBuilder!,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (widget.backupBuilder != null ||
+                    widget.accessManagementBuilder != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (widget.backupBuilder != null)
+                        Expanded(
+                          child: _ActionTile(
+                            buttonKey: const Key('backupRestoreButton'),
+                            icon: Icons.backup_outlined,
+                            title: 'Backup & restore',
+                            subtitle: 'Export JSON or restore',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: widget.backupBuilder!,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.backupBuilder != null &&
+                          widget.accessManagementBuilder != null)
+                        const SizedBox(width: 12),
+                      if (widget.accessManagementBuilder != null)
+                        Expanded(
+                          child: _ActionTile(
+                            buttonKey: const Key('accessManagementButton'),
+                            icon: Icons.manage_accounts_outlined,
+                            title: 'User access',
+                            subtitle: 'Roles & suspension',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: widget.accessManagementBuilder!,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -328,6 +455,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           user: widget.user,
           roleLabel: 'Admin',
           auth: widget.auth,
+          profilePhotos: widget.profilePhotos,
           onToggleTheme: widget.onToggleTheme,
           onSignOut: widget.onSignOut,
           showAppBar: false,

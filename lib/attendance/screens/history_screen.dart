@@ -31,6 +31,14 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   late Future<List<HistoryEntry>> _future = _load();
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<List<HistoryEntry>> _load() async {
     try {
@@ -74,6 +82,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 message: 'You have not checked in to any event yet.',
               );
             }
+            final q = _query.trim().toLowerCase();
+            final visible = q.isEmpty
+                ? entries
+                : entries
+                    .where(
+                      (e) =>
+                          e.eventName.toLowerCase().contains(q) ||
+                          e.eventId.toLowerCase().contains(q),
+                    )
+                    .toList();
             final count = entries.length;
             return Column(
               children: [
@@ -103,13 +121,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(
+                    key: const Key('historySearch'),
+                    controller: _search,
+                    decoration: const InputDecoration(
+                      hintText: 'Search attended events',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
                 Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: count,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final entry = entries[index];
+                  child: visible.isEmpty
+                      ? const EmptyView(
+                          icon: Icons.search_off_rounded,
+                          message: 'No matching attended events.',
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: visible.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final entry = visible[index];
                       return GlassCard(
                         padding: EdgeInsets.zero,
                         borderRadius: 18,
