@@ -1,9 +1,9 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:eventpass/auth/auth.dart';
 import 'package:eventpass/auth/auth_service.dart';
 import 'package:eventpass/auth/profile_photo.dart';
+import 'package:eventpass/auth/web_camera.dart';
 import 'package:eventpass/core/security_incident.dart';
 import 'package:eventpass/core/theme.dart';
 import 'package:eventpass/core/widgets/ambient_background.dart';
@@ -20,7 +20,7 @@ class ProfileScreen extends StatefulWidget {
     this.auth,
     this.incidents,
     this.profilePhotos,
-    this.pickPhoto = defaultPickProfilePhoto,
+    this.pickPhoto,
     this.onToggleTheme,
     this.showAppBar = true,
     this.now = DateTime.now,
@@ -32,7 +32,7 @@ class ProfileScreen extends StatefulWidget {
   final AuthService? auth;
   final IncidentRepository? incidents;
   final ProfilePhotoRepository? profilePhotos;
-  final ProfilePhotoPicker pickPhoto;
+  final ProfilePhotoPicker? pickPhoto;
   final VoidCallback? onToggleTheme;
   final bool showAppBar;
   final DateTime Function() now;
@@ -128,7 +128,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _updatingPhoto = true);
     try {
-      final picked = await widget.pickPhoto(source);
+      final customPicker = widget.pickPhoto;
+      final Uint8List? picked;
+      if (customPicker != null) {
+        picked = await customPicker(source);
+      } else if (kIsWeb && source == ProfilePhotoSource.camera) {
+        picked = await capturePhotoWithWebCamera(context);
+      } else {
+        picked = await defaultPickProfilePhoto(source);
+      }
       if (picked == null) return;
       final repo = widget.profilePhotos;
       if (repo != null) {
